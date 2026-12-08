@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Little Magic</title>
+<script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+html,body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; font-family:Georgia,serif; }
+#ar-container { position:fixed; inset:0; overflow:hidden; }
+a-scene { position:absolute!important; inset:0; width:100%!important; height:100%!important; }
+#welcome { position:fixed; inset:0; z-index:100; background:radial-gradient(#203451,#091322); color:#f5dda3; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px; }
+h1 {font-size:32px;font-style:italic;font-weight:normal;}
+p {max-width:300px;line-height:1.6;}
+button {background:transparent;color:#f5dda3;border:1px solid #c5a15d;border-radius:30px;padding:15px 30px;font:17px Georgia;cursor:pointer;}
+#status {position:fixed;bottom:calc(35px + env(safe-area-inset-bottom));left:0;right:0;z-index:50;text-align:center;color:white;text-shadow:0 1px 5px black;pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="ar-container">
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiScanning: no; uiLoading: no; uiError: no;" color-space="sRGB" renderer="colorManagement: true; alpha: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" embedded>
+<a-assets><img id="magicCard" src="./card-no-text.png"></a-assets>
+<a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+<a-entity id="target" mindar-image-target="targetIndex: 0">
+<a-plane id="overlay" position="0 0 0.001" width="1" height="1.4" material="src: #magicCard; shader: flat; side: double"></a-plane>
+</a-entity>
+</a-scene>
+</div>
+<div id="welcome"><div style="font-size:40px">✧</div><h1>A little magic awaits...</h1><p>Turn your card over and hold it in front of your camera.</p><button id="start" disabled>Preparing the magic...</button><p id="error" role="alert"></p></div>
+<div id="status" aria-live="polite"></div>
+<script>
+const scene=document.querySelector('a-scene'), welcome=document.querySelector('#welcome'), start=document.querySelector('#start'), target=document.querySelector('#target'), status=document.querySelector('#status'), error=document.querySelector('#error'), img=document.querySelector('#magicCard'), overlay=document.querySelector('#overlay');
+function ready(){ if(img.naturalWidth){overlay.setAttribute('height',img.naturalHeight/img.naturalWidth);start.disabled=false;start.textContent='Begin the magic';}else{error.textContent='The card image could not load. Please refresh.';} }
+if(scene.hasLoaded) ready(); else scene.addEventListener('loaded',ready,{once:true});
+scene.addEventListener('arReady',()=>{welcome.style.display='none';status.textContent='Point your camera at the card...';});
+function failed(){error.textContent='Unable to start the camera. Check camera permissions and reload the page.';start.textContent='Reload';start.disabled=false;start.onclick=()=>location.reload();}
+scene.addEventListener('arError',failed);
+start.addEventListener('click',async()=>{if(start.textContent==='Reload')return;start.disabled=true;start.textContent='Opening the window...';error.textContent='';try{await scene.systems['mindar-image-system'].start();}catch(e){failed();}});
+target.addEventListener('targetFound',()=>{status.textContent='The magic has begun...';});
+target.addEventListener('targetLost',()=>{status.textContent='Point your camera at the card...';});
+</script>
+</body>
+</html>
