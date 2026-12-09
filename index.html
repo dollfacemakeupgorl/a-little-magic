@@ -23,7 +23,7 @@ button {background:transparent;color:#f5dda3;border:1px solid #c5a15d;border-rad
 <a-assets><img id="magicCard" src="./card-no-text.png"></a-assets>
 <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 <a-entity id="target" mindar-image-target="targetIndex: 0">
-<a-plane id="overlay" position="0 0 0.001" width="1" height="1.4" material="src: #magicCard; shader: flat; side: double"></a-plane>
+<a-plane id="overlay" position="0 0 0.001" width="1" height="1.4" visible="false" material="shader: flat; side: double; transparent: true; alphaTest: 0.01"></a-plane>
 </a-entity>
 </a-scene>
 </div>
@@ -37,7 +37,7 @@ scene.addEventListener('arReady',()=>{welcome.style.display='none';status.textCo
 function failed(){error.textContent='Unable to start the camera. Check camera permissions and reload the page.';start.textContent='Reload';start.disabled=false;start.onclick=()=>location.reload();}
 scene.addEventListener('arError',failed);
 start.addEventListener('click',async()=>{if(start.textContent==='Reload')return;start.disabled=true;start.textContent='Opening the window...';error.textContent='';try{await scene.systems['mindar-image-system'].start();}catch(e){failed();}});
-target.addEventListener('targetFound',()=>{status.textContent='The magic has begun...';});
+target.addEventListener('targetFound',()=>{status.textContent='';});
 target.addEventListener('targetLost',()=>{status.textContent='Point your camera at the card...';});
 
 const winter = new Image();
@@ -51,16 +51,17 @@ function draw(ms){requestAnimationFrame(draw);const dt=previous?Math.min(.05,(ms
 const mesh=overlay.getObject3D('mesh');if(!mesh||!img.naturalWidth)return;
 if(!installed){painted.width=1050;painted.height=Math.round(1050*img.naturalHeight/img.naturalWidth);texture=new AFRAME.THREE.CanvasTexture(painted);if('encoding' in texture)texture.encoding=AFRAME.THREE.sRGBEncoding;texture.minFilter=AFRAME.THREE.LinearFilter;texture.generateMipmaps=false;installed=true;}
 elapsed+=dt;const t=elapsed;const W=painted.width,H=painted.height;
-ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(img,0,0,W,H);
+ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);
 // Oval measured from the supplied 350 x 490 card preview.
 ctx.save();ctx.beginPath();ctx.ellipse(W*176/350,H*246/490,W*101/350,H*133/490,0,0,Math.PI*2);ctx.clip();
+ctx.drawImage(img,0,0,W,H);
 const ow=W*202/350,oh=H*266/490;const scale=Math.max(ow/1056,oh/1408);ctx.translate(W*176/350-1056*scale/2,H*246/490-1408*scale/2);ctx.scale(scale,scale);
 ctx.globalAlpha=Math.max(0,Math.min(1,(t-1)/2.5));ctx.drawImage(winter,0,0,1056,1408);
 [[96,840,73],[305,839,83],[320,1047,42],[168,1162,49],[552,850,38],[864,800,65],[1010,824,28]].forEach(([x,y,r],i)=>glow(x,y,r,.10+.055*Math.sin(t*1.8+i*2)));
 [[324,103],[625,160],[1040,34],[850,116]].forEach(([x,y],i)=>glow(x,y,12,.13+.10*Math.sin(t*1.4+i*2)));
 flakes.forEach(s=>{s.y+=s.v*dt;s.x+=Math.sin(t*.7+s.p)*dt*8;if(s.y>1412){s.y=-4;s.x=Math.random()*1056}ctx.fillStyle=`rgba(255,249,239,${.35+s.r*.12})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});
-ctx.globalAlpha=Math.max(0,Math.min(1,(t-12)/3));const g=ctx.createRadialGradient(528,1100,20,528,1100,360);g.addColorStop(0,'rgba(8,19,38,.85)');g.addColorStop(1,'rgba(8,19,38,0)');ctx.fillStyle=g;ctx.fillRect(100,850,856,500);ctx.font='italic 56px Georgia, serif';ctx.textAlign='center';ctx.fillStyle='#ffe5ae';ctx.shadowColor='#081326';ctx.shadowBlur=10;ctx.fillText('Your story awaits',528,1080);ctx.fillText('on the big screen...',528,1148);ctx.restore();
-mesh.material.map=texture;mesh.material.needsUpdate=true;texture.needsUpdate=true;
+ctx.restore();
+if(mesh.material.map!==texture){mesh.material.map=texture;mesh.material.transparent=true;mesh.material.alphaTest=0.01;mesh.material.needsUpdate=true;}texture.needsUpdate=true;overlay.setAttribute("visible",true);
 }
 target.addEventListener('targetFound',()=>{tracking=true;status.textContent='';});
 target.addEventListener('targetLost',()=>{tracking=false;});
