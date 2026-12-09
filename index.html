@@ -19,7 +19,7 @@ button {background:transparent;color:#f5dda3;border:1px solid #c5a15d;border-rad
 </head>
 <body>
 <div id="ar-container">
-<a-scene mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiScanning: no; uiLoading: no; uiError: no;" color-space="sRGB" renderer="colorManagement: true; alpha: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" embedded>
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; filterMinCF: 0.0005; filterBeta: 0.005; warmupTolerance: 5; missTolerance: 8; uiScanning: no; uiLoading: no; uiError: no;" color-space="sRGB" renderer="colorManagement: true; alpha: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" embedded>
 <a-assets><img id="magicCard" src="./card-no-text.png"></a-assets>
 <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 <a-entity id="target" mindar-image-target="targetIndex: 0">
@@ -45,6 +45,7 @@ winter.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABD4AAAWoCAIAAADVfZZo
 const painted = document.createElement('canvas');
 const ctx = painted.getContext('2d');
 let texture, elapsed=0, previous=0, tracking=false, installed=false;
+let panX=0,panY=0; const eye=new AFRAME.THREE.Vector3();
 const flakes=Array.from({length:95},()=>({x:Math.random()*1056,y:Math.random()*1408,r:.7+Math.random()*2.3,v:9+Math.random()*24,p:Math.random()*6.28}));
 function glow(x,y,r,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(255,211,137,${a})`);g.addColorStop(1,'rgba(255,211,137,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
 function draw(ms){requestAnimationFrame(draw);const dt=previous?Math.min(.05,(ms-previous)/1000):0;previous=ms;if(!tracking||!winter.naturalWidth)return;
@@ -52,16 +53,27 @@ const mesh=overlay.getObject3D('mesh');if(!mesh||!img.naturalWidth)return;
 if(!installed){painted.width=1050;painted.height=Math.round(1050*img.naturalHeight/img.naturalWidth);texture=new AFRAME.THREE.CanvasTexture(painted);if('encoding' in texture)texture.encoding=AFRAME.THREE.sRGBEncoding;texture.minFilter=AFRAME.THREE.LinearFilter;texture.generateMipmaps=false;installed=true;}
 elapsed+=dt;const t=elapsed;const W=painted.width,H=painted.height;
 ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);
+ctx.drawImage(img,0,0,W,H);
 // Oval measured from the supplied 350 x 490 card preview.
 ctx.save();ctx.beginPath();ctx.ellipse(W*176/350,H*246/490,W*101/350,H*133/490,0,0,Math.PI*2);ctx.clip();
 ctx.drawImage(img,0,0,W,H);
-const ow=W*202/350,oh=H*266/490;const scale=Math.max(ow/1056,oh/1408);ctx.translate(W*176/350-1056*scale/2,H*246/490-1408*scale/2);ctx.scale(scale,scale);
+// Camera position in the tracked card's local coordinate system.
+scene.camera.getWorldPosition(eye);target.object3D.worldToLocal(eye);
+const depth=Math.max(.15,Math.abs(eye.z));
+const desiredX=Math.max(-.065,Math.min(.065,-eye.x/depth*.12));
+const desiredY=Math.max(-.065,Math.min(.065,eye.y/depth*.12));
+const ease=1-Math.exp(-dt*4);panX+=(desiredX-panX)*ease;panY+=(desiredY-panY)*ease;
+const ow=W*202/350,oh=H*266/490;const scale=Math.max(ow/1056,oh/1408)*1.18;
+ctx.translate(W*176/350-1056*scale/2+ow*panX,H*246/490-1408*scale/2+oh*panY);ctx.scale(scale,scale);
 ctx.globalAlpha=Math.max(0,Math.min(1,(t-1)/2.5));ctx.drawImage(winter,0,0,1056,1408);
 [[96,840,73],[305,839,83],[320,1047,42],[168,1162,49],[552,850,38],[864,800,65],[1010,824,28]].forEach(([x,y,r],i)=>glow(x,y,r,.10+.055*Math.sin(t*1.8+i*2)));
 [[324,103],[625,160],[1040,34],[850,116]].forEach(([x,y],i)=>glow(x,y,12,.13+.10*Math.sin(t*1.4+i*2)));
 flakes.forEach(s=>{s.y+=s.v*dt;s.x+=Math.sin(t*.7+s.p)*dt*8;if(s.y>1412){s.y=-4;s.x=Math.random()*1056}ctx.fillStyle=`rgba(255,249,239,${.35+s.r*.12})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});
 ctx.restore();
-if(mesh.material.map!==texture){mesh.material.map=texture;mesh.material.transparent=true;mesh.material.alphaTest=0.01;mesh.material.needsUpdate=true;}texture.needsUpdate=true;overlay.setAttribute("visible",true);
+if(t>=12){
+ctx.save();ctx.globalAlpha=Math.min(1,(t-12)/2.5);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f5dda3';ctx.shadowColor='#081326';ctx.shadowBlur=W*.008;ctx.font=`italic ${W*.045}px Georgia`;
+ctx.fillText('Your story awaits',W*.5,H*.935);ctx.fillText('on the big screen...',W*.5,H*.971);ctx.restore();}
+if(mesh.material.map!==texture){mesh.material.map=texture;mesh.material.transparent=true;mesh.material.alphaTest=0.01;mesh.material.needsUpdate=true;}texture.needsUpdate=true;if(!overlay.getAttribute("visible"))overlay.setAttribute("visible",true);
 }
 target.addEventListener('targetFound',()=>{tracking=true;status.textContent='';});
 target.addEventListener('targetLost',()=>{tracking=false;});
